@@ -226,6 +226,7 @@ struct ProfilesView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var state: AppState
+    @State private var showingResetConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -241,8 +242,52 @@ struct SettingsView: View {
                         LabeledRow(label: "Server identity", value: identity)
                     }
                 }
+                vpnMaintenanceSection
             }
             .navigationTitle("Settings")
+            .confirmationDialog(
+                "Reset VPN Profile?",
+                isPresented: $showingResetConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Reset Profile", role: .destructive) {
+                    state.resetSystemVPNProfile()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Removes the R-VPN entry from Settings → VPN. The next Connect will ask for VPN permission again.")
+            }
+            .alert(
+                "VPN Profile",
+                isPresented: Binding(
+                    get: { state.maintenanceMessage != nil },
+                    set: { if !$0 { state.maintenanceMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(state.maintenanceMessage ?? "")
+            }
+        }
+    }
+
+    /// Debug-loop controls for the system-side VPN configuration.
+    private var vpnMaintenanceSection: some View {
+        Section {
+            Button {
+                state.openInternetAndWirelessSettings()
+            } label: {
+                Label("Internet & Wireless Settings", systemImage: "wifi")
+            }
+            Button(role: .destructive) {
+                showingResetConfirm = true
+            } label: {
+                Label("Reset VPN Profile", systemImage: "arrow.counterclockwise")
+            }
+        } header: {
+            Text("System VPN")
+        } footer: {
+            Text("Reset deletes the app's VPN configuration from iOS so Connect re-requests system VPN permission.")
         }
     }
 

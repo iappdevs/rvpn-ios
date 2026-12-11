@@ -35,6 +35,7 @@ final class AppState: ObservableObject {
     @Published var serverIP: String?
     @Published var transferredBytes: UInt64 = 0
     @Published var lastError: String?
+    @Published var maintenanceMessage: String?
 
     private var statsTimer: Timer?
     private var vpnManager: NETunnelProviderManager?
@@ -216,6 +217,48 @@ final class AppState: ObservableObject {
         tunnelIP = nil
         serverIP = nil
         transferredBytes = 0
+    }
+
+    // MARK: - System VPN maintenance
+
+    /// Delete the system VPN profile; the next Connect re-requests permission.
+    func resetSystemVPNProfile() {
+        os_log("[RVPN] ui reset vpn profile tapped", type: .info)
+        if connectionState != .disconnected {
+            disconnect()
+        }
+        vpnManager = nil
+        tunnelIP = nil
+        serverIP = nil
+        connectionState = .disconnected
+        Task {
+            do {
+                let removed = try await VPNManager.removeAllProfiles()
+                os_log("[RVPN] vpn profile reset ok removed=%ld", type: .info, removed)
+                maintenanceMessage = removed > 0
+                    ? "VPN profile removed. Tap Connect — iOS will ask for VPN permission again."
+                    : "No system VPN profile was installed. Tap Connect to create one."
+            } catch {
+                os_log("[RVPN] vpn profile reset FAILED: %{public}@", type: .error, error.localizedDescription)
+                maintenanceMessage = "Reset failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Open the iOS page that governs network/VPN access for the app.
+    func openInternetAndWirelessSettings() {
+        os_log("[RVPN] ui open internet/wireless settings tapped", type: .info)
+        let appSettings = URL(string: UIApplication.openSettingsURLString)
+        guard let vpnPrefs = URL(string: "App-Prefs:root=General&path=VPN") else {
+            if let appSettings { UIApplication.shared.open(appSettings) }
+            return
+        }
+        UIApplication.shared.open(vpnPrefs) { opened in
+            guard !opened, let appSettings else { return }
+            DispatchQueue.main.async {
+                UIApplication.shared.open(appSettings)
+            }
+        }
     }
 
     /// Probe the active profile's server without establishing a session.

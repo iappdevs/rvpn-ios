@@ -57,4 +57,27 @@ enum VPNManager {
         try await manager.loadFromPreferences()
         return manager
     }
+
+    /// Remove every R-VPN tunnel profile from system preferences so the next
+    /// connect re-triggers the system's VPN permission prompt.
+    /// Returns how many profiles were removed.
+    static func removeAllProfiles() async throws -> Int {
+        let managers = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[NETunnelProviderManager], Error>) in
+            NETunnelProviderManager.loadAllFromPreferences { managers, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                continuation.resume(returning: managers ?? [])
+            }
+        }
+        var removed = 0
+        for manager in managers {
+            guard ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == tunnelBundleId else { continue }
+            manager.isEnabled = false
+            try await manager.removeFromPreferences()
+            removed += 1
+        }
+        return removed
+    }
 }

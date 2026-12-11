@@ -170,7 +170,7 @@ jobs:
           codesign --force --identifier org.rvpn.ios.tunnel \
             --sign "Apple Development" \
             --entitlements tunnel-entitlements.plist \
-            --timestamp "$APPEX"
+            "$APPEX"
           codesign --verify --verbose=2 "$APPEX"
           echo "APPEX SIGNED"
           fi
@@ -264,7 +264,7 @@ jobs:
           codesign --force --identifier org.rvpn.ios \
             --sign "Apple Development" \
             --entitlements entitlements.plist \
-            --timestamp "$APP_DIR"
+            "$APP_DIR"
           codesign --verify --verbose=2 "$APP_DIR"
           echo "DEV SIGNATURE OK"
 

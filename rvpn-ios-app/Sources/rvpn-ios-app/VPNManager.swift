@@ -73,7 +73,7 @@ enum VPNManager {
         }
         var removed = 0
         for manager in managers {
-            guard ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == tunnelBundleId else { continue }
+            guard (manager.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == tunnelBundleId else { continue }
             manager.isEnabled = false
             try await manager.removeFromPreferences()
             removed += 1

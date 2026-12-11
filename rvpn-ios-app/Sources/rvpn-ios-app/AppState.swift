@@ -238,18 +238,16 @@ final class AppState: ObservableObject {
                 maintenanceMessage = removed > 0
                     ? "VPN profile removed. Tap Connect — iOS will ask for VPN permission again."
                     : "No system VPN profile was installed. Tap Connect to create one."
-            } catch let vpnError as NEVPNError where vpnError.code == .permissionDenied {
-                os_log("[RVPN] vpn profile reset PERMISSION DENIED — build lacks VPN entitlement", type: .error)
-                maintenanceMessage = """
-                    Permission denied: this install of R-VPN is not allowed to manage the \
-                    system VPN. Re-signing the app (e.g. Sideloadly with a free Apple ID) \
-                    strips the Network Extension entitlement. Install the dev-signed \
-                    rvpn-dev-ipa directly without re-signing, then tap Connect. Check \
-                    Settings → General → VPN & Device Management for leftover profiles.
-                    """
             } catch {
                 os_log("[RVPN] vpn profile reset FAILED: %{public}@", type: .error, error.localizedDescription)
-                maintenanceMessage = "Reset failed: \(error.localizedDescription)"
+                // NEVPNError permission-denied without depending on SDK enum member
+                // names: domain "NEVPNErrorDomain" code 4 (permissionDenied).
+                let nsError = error as NSError
+                let denied = (nsError.domain == "NEVPNErrorDomain" && nsError.code == 4)
+                    || error.localizedDescription.lowercased().contains("permission")
+                maintenanceMessage = denied
+                    ? "Permission denied: this install of R-VPN is not allowed to manage the system VPN. Re-signing the app (e.g. Sideloadly with a free Apple ID) strips the Network Extension entitlement. Install the dev-signed rvpn-dev-ipa directly without re-signing, then tap Connect."
+                    : "Reset failed: \(error.localizedDescription)"
             }
         }
     }
